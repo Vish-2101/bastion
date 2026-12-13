@@ -2,9 +2,10 @@
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately through GitHub: **Security → Report a
-vulnerability** on this repository (private vulnerability reporting). Do not
-open a public issue.
+Please report vulnerabilities privately through GitHub's private vulnerability
+reporting: <https://github.com/Vish-2101/bastion/security/advisories/new>
+(**Security → Report a vulnerability** on this repository). Do not open a
+public issue.
 
 Include what you found, how to reproduce it, and the impact you expect. You
 will get an acknowledgement within 7 days and a fix or a plan within 30 days
