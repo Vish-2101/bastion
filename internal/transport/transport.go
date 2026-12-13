@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -426,7 +427,7 @@ func (t *Transport) handleMessages(w http.ResponseWriter, r *http.Request, h Han
 			// or inject a local-only message: reject the whole batch.
 			t.rejected.Add(1)
 			t.logger.Warn("security: rejected message batch with mismatched identity or type",
-				"peer", peerID, "from", m.From, "to", m.To, "type", m.Type.String())
+				"peer", logSafe(peerID), "from", logSafe(m.From), "to", logSafe(m.To), "type", m.Type.String())
 			http.Error(w, "message identity mismatch", http.StatusForbidden)
 			return
 		}
@@ -466,4 +467,14 @@ func (t *Transport) handleForward(w http.ResponseWriter, r *http.Request, h Hand
 	default:
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	}
+}
+
+// logSafe makes a peer-supplied value safe to log: it is cut to a bounded
+// length and line breaks are removed, so a peer cannot forge log lines.
+func logSafe(s string) string {
+	if len(s) > 128 {
+		s = s[:128]
+	}
+	s = strings.ReplaceAll(s, "\n", "")
+	return strings.ReplaceAll(s, "\r", "")
 }

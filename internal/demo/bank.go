@@ -147,7 +147,11 @@ func (b *Bank) step() {
 	if balance <= 0 {
 		return
 	}
-	amount := 1 + int64(randN(int(min(balance, maxTransfer))))
+	limit := maxTransfer
+	if balance < maxTransfer {
+		limit = int(balance)
+	}
+	amount := 1 + int64(randN(limit))
 	txn := &kv.Txn{
 		// Compare-and-swap on every key read: if anything changed since the
 		// read, nothing is written.
