@@ -427,7 +427,7 @@ func (t *Transport) handleMessages(w http.ResponseWriter, r *http.Request, h Han
 			// or inject a local-only message: reject the whole batch.
 			t.rejected.Add(1)
 			t.logger.Warn("security: rejected message batch with mismatched identity or type",
-				"peer", logSafe(peerID), "from", logSafe(m.From), "to", logSafe(m.To), "type", m.Type.String())
+				"peer", logSafe(peerID), "from", logSafe(m.From), "to", logSafe(m.To), "type", logSafe(m.Type.String()))
 			http.Error(w, "message identity mismatch", http.StatusForbidden)
 			return
 		}
