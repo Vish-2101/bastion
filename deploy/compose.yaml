@@ -1,0 +1,133 @@
+# Bastion: a three-node cluster behind Caddy on one Docker host.
+#
+#   ./setup.sh bastion.example.com you@example.com   # once: image, keys, certificates
+#   docker compose up -d --wait
+#   bastion verify --url https://bastion.example.com # from anywhere
+#
+# Every container runs as an unprivileged user with a read-only root
+# filesystem, no Linux capabilities, no privilege escalation, memory/CPU/PID
+# limits and rotated logs. The nodes sit on an internal network with no route
+# to the internet; only Caddy publishes ports. Each node can read only its own
+# key material.
+
+name: bastion
+
+x-hardening: &hardening
+  user: "${BASTION_UID:?run ./setup.sh first}:${BASTION_GID:?run ./setup.sh first}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-node: &node
+  <<: *hardening
+  image: ${BASTION_IMAGE:-bastion:local}
+  build:
+    context: ..
+    args:
+      VERSION: ${BASTION_VERSION:-dev}
+  networks: [backend]
+  mem_limit: 512m
+  cpus: 1.0
+  pids_limit: 256
+  stop_grace_period: 20s
+
+x-node-env: &node-env
+  BASTION_PEERS: node1=https://node1:7000,node2=https://node2:7000,node3=https://node3:7000
+  BASTION_PEER_LISTEN: ":7000"
+  BASTION_API_LISTEN: ":8443"
+  BASTION_DATA_DIR: /data
+  BASTION_CA_FILE: /run/bastion/shared/ca.pem
+  BASTION_PEER_CERT_FILE: /run/bastion/node/peer.pem
+  BASTION_PEER_KEY_FILE: /run/bastion/node/peer-key.pem
+  BASTION_API_CERT_FILE: /run/bastion/node/api.pem
+  BASTION_API_KEY_FILE: /run/bastion/node/api-key.pem
+  BASTION_DATA_KEY_FILE: /run/bastion/node/data.key
+  BASTION_TOKENS_FILE: /run/bastion/shared/tokens.json
+  BASTION_DEMO: "${BASTION_DEMO:-true}"
+  BASTION_DEMO_SECRET_FILE: /run/bastion/shared/demo.key
+  # Only Caddy may supply the client address in X-Forwarded-For.
+  BASTION_TRUSTED_PROXIES: ${CADDY_IP:-172.30.250.10}
+  # Host names the API answers to (DNS-rebinding protection).
+  BASTION_ALLOWED_HOSTS: "${BASTION_DOMAIN:?run ./setup.sh first},localhost"
+  BASTION_LOG_FORMAT: json
+  GOMEMLIMIT: 400MiB
+
+services:
+  node1:
+    <<: *node
+    environment:
+      <<: *node-env
+      BASTION_ID: node1
+    volumes:
+      - ./secrets/node1:/run/bastion/node:ro
+      - ./secrets/shared:/run/bastion/shared:ro
+      - ./data/node1:/data
+
+  node2:
+    <<: *node
+    environment:
+      <<: *node-env
+      BASTION_ID: node2
+    volumes:
+      - ./secrets/node2:/run/bastion/node:ro
+      - ./secrets/shared:/run/bastion/shared:ro
+      - ./data/node2:/data
+
+  node3:
+    <<: *node
+    environment:
+      <<: *node-env
+      BASTION_ID: node3
+    volumes:
+      - ./secrets/node3:/run/bastion/node:ro
+      - ./secrets/shared:/run/bastion/shared:ro
+      - ./data/node3:/data
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # The caddy binary carries the cap_net_bind_service file capability, and
+    # Linux refuses to execute such a binary if that capability is missing
+    # from the bounding set. no-new-privileges still keeps this unprivileged
+    # process from ever holding it; ports 80 and 443 are opened through the
+    # per-container sysctl below instead.
+    cap_add: [NET_BIND_SERVICE]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      BASTION_DOMAIN: ${BASTION_DOMAIN:?run ./setup.sh first}
+      ACME_EMAIL: ${ACME_EMAIL:?run ./setup.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./secrets/shared/ca.pem:/etc/caddy/bastion-ca.pem:ro
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    tmpfs:
+      - /tmp
+    networks:
+      edge: {}
+      backend:
+        ipv4_address: ${CADDY_IP:-172.30.250.10}
+    depends_on: [node1, node2, node3]
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 256
+
+networks:
+  # Node-to-node and Caddy-to-node traffic only: no route to the internet.
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${BACKEND_SUBNET:-172.30.250.0/24}
+  edge: {}

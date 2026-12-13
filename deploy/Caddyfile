@@ -1,0 +1,53 @@
+# Caddy terminates public TLS with automatically managed certificates,
+# balances requests over the three nodes, takes nodes that are down out of
+# rotation, and re-encrypts to each node, verifying its certificate against
+# the cluster CA.
+{
+	email {$ACME_EMAIL}
+	# No admin endpoint and no config written to disk: the Caddyfile is the
+	# only configuration. Restart the container to apply changes.
+	admin off
+	persist_config off
+	skip_install_trust
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 60s
+			idle 2m
+		}
+		max_header_size 32KB
+	}
+}
+
+{$BASTION_DOMAIN} {
+	request_body {
+		max_size 4MB
+	}
+	# Caddy announces itself by default; Bastion does not.
+	header -Server
+
+	# Compress the dashboard only. API responses can carry credentials (a
+	# session token), and compressing secrets next to attacker-influenced
+	# data enables BREACH-style length attacks.
+	@dashboard path / /static/*
+	encode @dashboard zstd gzip
+
+	reverse_proxy https://node1:8443 https://node2:8443 https://node3:8443 {
+		transport http {
+			# Verify each node's API certificate (issued for node1, node2,
+			# node3) against the cluster CA, not the public roots.
+			tls_trust_pool file /etc/caddy/bastion-ca.pem
+			dial_timeout 3s
+		}
+		lb_policy round_robin
+		lb_retries 2
+		# Active checks take a crashed or partitioned node out of rotation
+		# within about two seconds.
+		health_uri /readyz
+		health_interval 2s
+		health_timeout 1s
+		# Passive checks: a node that refuses connections is skipped for 10s.
+		fail_duration 10s
+	}
+}

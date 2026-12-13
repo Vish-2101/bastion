@@ -1,0 +1,10 @@
+# Allow-list: the build context holds only what the image is built from, so
+# certificates, keys, tokens and data can never end up in an image layer.
+*
+!go.mod
+!cmd/
+!internal/
+!web/
+**/*_test.go
+**/testdata/
+internal/testutil/
