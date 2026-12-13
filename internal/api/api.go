@@ -175,6 +175,7 @@ type reqInfo struct {
 	tenant    string
 	keyHash   string
 	outcome   string
+	host      string // set only when the Host header was refused
 	authErr   string
 }
 
@@ -232,6 +233,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	health := r.URL.Path == "/healthz" || r.URL.Path == "/readyz"
 	if !health && !a.hostAllowed(r.Host) {
+		inf.host = r.Host // logged, to diagnose a misconfigured allow-list
 		a.problem(rw, r, http.StatusMisdirectedRequest, "unknown-host", "this server does not serve that host name")
 		return
 	}
@@ -289,6 +291,9 @@ func (a *API) logRequest(r *http.Request, rw *respWriter, inf *reqInfo, d time.D
 	}
 	if inf.outcome != "" {
 		attrs = append(attrs, "outcome", inf.outcome)
+	}
+	if inf.host != "" {
+		attrs = append(attrs, "host", inf.host)
 	}
 	if inf.authErr != "" {
 		attrs = append(attrs, "auth_error", inf.authErr)

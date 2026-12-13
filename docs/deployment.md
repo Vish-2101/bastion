@@ -90,8 +90,8 @@ snapshot indexes, `bastion_kv_keys` and `bastion_kv_bytes`,
 histogram by route, `bastion_auth_failures_total`,
 `bastion_rate_limited_total`, and transport drop and rejection counters. To
 scrape it, run Prometheus on the `backend` network with its own admin token
-and the cluster CA, and add `node1,node2,node3` to `BASTION_ALLOWED_HOSTS`
-(nodes answer only to listed host names). Useful alerts: no leader for 10 s, a node's applied index falling
+and the cluster CA; the node names are already in `BASTION_ALLOWED_HOSTS`.
+Useful alerts: no leader for 10 s, a node's applied index falling
 behind, rising auth failures or transport rejections.
 
 **Health.** `GET /healthz` (process alive) and `GET /readyz` (replica running

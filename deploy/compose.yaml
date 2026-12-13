@@ -54,7 +54,9 @@ x-node-env: &node-env
   # Only Caddy may supply the client address in X-Forwarded-For.
   BASTION_TRUSTED_PROXIES: ${CADDY_IP:-172.30.250.10}
   # Host names the API answers to (DNS-rebinding protection).
-  BASTION_ALLOWED_HOSTS: "${BASTION_DOMAIN:?run ./setup.sh first},localhost"
+  # The node names cover requests arriving through Caddy, which may address
+  # each node by its own name; they resolve only on the internal network.
+  BASTION_ALLOWED_HOSTS: "${BASTION_DOMAIN:?run ./setup.sh first},localhost,node1,node2,node3"
   BASTION_LOG_FORMAT: json
   GOMEMLIMIT: 400MiB
 
