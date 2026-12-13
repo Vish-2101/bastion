@@ -36,7 +36,6 @@ func (in *inflights) freeFirstOne() {
 }
 
 func (in *inflights) full() bool { return len(in.buf) >= in.size }
-func (in *inflights) count() int { return len(in.buf) }
 func (in *inflights) reset()     { in.buf = nil }
 
 // Progress is the leader's view of one follower's log (Raft §5.3, extended
