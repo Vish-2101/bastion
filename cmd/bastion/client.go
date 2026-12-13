@@ -170,12 +170,15 @@ func runBench(args []string) error {
 		clients   = fs.Int("clients", 32, "concurrent clients")
 		duration  = fs.Duration("duration", 15*time.Second, "test duration")
 		valueSize = fs.Int("value-size", 128, "value size in bytes")
-		keys      = fs.Int("keys", 1000, "number of distinct keys")
+		keys      = fs.Uint64("keys", 1000, "number of distinct keys")
 		readRatio = fs.Float64("reads", 0.5, "fraction of operations that are reads")
 		stale     = fs.Bool("stale", false, "use stale reads instead of linearizable reads")
 	)
 	if err := parseFlags(fs, args); err != nil {
 		return err
+	}
+	if *keys == 0 || *clients < 1 {
+		return errors.New("--keys and --clients must be at least 1")
 	}
 	token := os.Getenv("BASTION_TOKEN")
 	if token == "" {
@@ -202,7 +205,7 @@ func runBench(args []string) error {
 			for ctx.Err() == nil {
 				i := seq.Add(1)
 				base := bases[i%uint64(len(bases))]
-				key := fmt.Sprintf("bench/k%06d", (i*2654435761)%uint64(*keys))
+				key := fmt.Sprintf("bench/k%06d", (i*2654435761)%*keys)
 				read := float64(i%1000)/1000 < *readRatio
 				var req *http.Request
 				if read {
