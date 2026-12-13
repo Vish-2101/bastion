@@ -425,7 +425,10 @@ func (a *Authenticator) authSession(token string) (*Principal, error) {
 	if !a.DemoEnabled() {
 		return nil, ErrInvalid
 	}
-	b, err := base64.RawURLEncoding.DecodeString(token[len(SessionPrefix):])
+	// Strict decoding: a lenient decoder ignores the unused low bits of the
+	// final character, so two different strings would decode to the same
+	// signed bytes.
+	b, err := base64.RawURLEncoding.Strict().DecodeString(token[len(SessionPrefix):])
 	if err != nil || len(b) != sessionLen || b[0] != sessionVersion {
 		return nil, ErrInvalid
 	}
