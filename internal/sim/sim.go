@@ -12,7 +12,9 @@
 package sim
 
 import (
+	"cmp"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -172,7 +174,8 @@ type Sim struct {
 // Run executes a simulation and returns its report.
 func Run(opts Options) Report {
 	s := &Sim{
-		opts:    opts,
+		opts: opts,
+		// #nosec G404 -- the simulator must be deterministic for a given seed
 		rng:     rand.New(rand.NewPCG(opts.Seed, opts.Seed^0x5eed)),
 		nodes:   make(map[string]*node),
 		leaders: make(map[uint64]string),
@@ -410,10 +413,10 @@ func (s *Sim) deliver() {
 	}
 	s.net = rest
 	slices.SortFunc(due, func(a, b envelope) int {
-		if a.at != b.at {
-			return int(a.at - b.at)
+		if c := cmp.Compare(a.at, b.at); c != 0 {
+			return c
 		}
-		return int(a.seq - b.seq)
+		return cmp.Compare(a.seq, b.seq)
 	})
 	for _, env := range due {
 		switch {
@@ -496,9 +499,7 @@ func (s *Sim) processReady(n *node) {
 func (s *Sim) applyEntry(n *node, ent raft.Entry) {
 	h := sha256.New()
 	var hdr [8]byte
-	for i := range 8 {
-		hdr[i] = byte(ent.Term >> (8 * i))
-	}
+	binary.LittleEndian.PutUint64(hdr[:], ent.Term)
 	h.Write(hdr[:])
 	h.Write(ent.Data)
 	var sum [32]byte

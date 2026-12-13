@@ -268,6 +268,7 @@ func (f *FSM) tenantFor(cmd *Command, create bool) *tenant {
 	t = &tenant{name: cmd.Tenant, items: make(map[string]*Item), ephemeral: cmd.Ephemeral}
 	if t.ephemeral {
 		if lim := cmd.Limits.MaxEphemeralTenant; lim > 0 {
+			// #nosec G115 -- a length is never negative
 			for uint64(f.ephemeral.Len()) >= lim {
 				f.dropTenant(f.ephemeral.Front().Value.(*tenant))
 			}

@@ -212,14 +212,17 @@ func (d *Decoder) length(max int) int {
 	if d.err != nil {
 		return 0
 	}
+	// #nosec G115 -- max is a non-negative length limit
 	if n > uint64(max) {
 		d.err = ErrTooLarge
 		return 0
 	}
+	// #nosec G115 -- Remaining() is never negative
 	if n > uint64(d.Remaining()) {
 		d.err = ErrTruncated
 		return 0
 	}
+	// #nosec G115 -- n is bounded by max and by the remaining input, both ints
 	return int(n)
 }
 
@@ -271,13 +274,16 @@ func (d *Decoder) Count(max int) int {
 	if d.err != nil {
 		return 0
 	}
+	// #nosec G115 -- max is a non-negative length limit
 	if n > uint64(max) {
 		d.err = ErrTooLarge
 		return 0
 	}
+	// #nosec G115 -- Remaining() is never negative
 	if n > uint64(d.Remaining()) {
 		d.err = ErrTruncated
 		return 0
 	}
+	// #nosec G115 -- n is bounded by max and by the remaining input, both ints
 	return int(n)
 }

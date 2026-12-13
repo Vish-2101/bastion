@@ -140,6 +140,7 @@ func newLogger(format, level string, w io.Writer) (*slog.Logger, error) {
 // bytes. Secrets come from files (for example Docker secrets), never from
 // command-line flags, which other local users can read in the process list.
 func readSecret(path string) ([]byte, error) {
+	// #nosec G304 -- the operator names the file on the command line
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

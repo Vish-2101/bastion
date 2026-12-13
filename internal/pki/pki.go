@@ -11,7 +11,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha1" //nolint:gosec // RFC 5280 §4.2.1.2 key identifiers, not a security use
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -41,8 +41,9 @@ func keyID(pub crypto.PublicKey) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	sum := sha1.Sum(der) //nolint:gosec // key identifier only
-	return sum[:], nil
+	// RFC 7093 method 1: the leftmost 160 bits of the SHA-256 of the key.
+	sum := sha256.Sum256(der)
+	return sum[:20], nil
 }
 
 // NewCA creates a self-signed CA certificate.
@@ -167,6 +168,7 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
+	// #nosec G304 -- output path chosen by the operator; O_EXCL never overwrites
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
@@ -175,7 +177,7 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	return f.Close()
@@ -183,6 +185,7 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 
 // LoadCA reads a CA certificate and key from PEM files.
 func LoadCA(certFile, keyFile string) (*CA, error) {
+	// #nosec G304 -- certificate path comes from operator configuration
 	certPEM, err := os.ReadFile(certFile)
 	if err != nil {
 		return nil, err
@@ -195,6 +198,7 @@ func LoadCA(certFile, keyFile string) (*CA, error) {
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G304 -- key path comes from operator configuration
 	keyPEM, err := os.ReadFile(keyFile)
 	if err != nil {
 		return nil, err

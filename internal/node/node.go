@@ -199,7 +199,7 @@ func Start(cfg Config) (*Node, error) {
 		Logger:          logger,
 	})
 	if err != nil {
-		peerLn.Close()
+		_ = peerLn.Close() // the error being returned matters more
 		tr.Close()
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func Start(cfg Config) (*Node, error) {
 			apiCert, cerr := tlsutil.NewReloader(cfg.APICert, cfg.APIKey)
 			if cerr != nil {
 				logger.Error("API certificate", "err", cerr)
-				apiLn.Close()
+				_ = apiLn.Close() // the error being returned matters more
 				return
 			}
 			n.apiSrv.TLSConfig = tlsutil.APIServerConfig(apiCert)

@@ -58,6 +58,7 @@ func PeerNodeID(cs *tls.ConnectionState) (string, error) {
 
 // LoadCAPool reads PEM CA certificates.
 func LoadCAPool(caFile string) (*x509.CertPool, error) {
+	// #nosec G304 -- the CA path comes from operator configuration
 	pem, err := os.ReadFile(caFile)
 	if err != nil {
 		return nil, fmt.Errorf("reading CA bundle: %w", err)

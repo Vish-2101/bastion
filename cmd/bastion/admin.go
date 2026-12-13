@@ -107,12 +107,13 @@ func writeNewSecret(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
+	// #nosec G304 -- the operator names the file on the command line; O_EXCL never overwrites
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(f, base64.StdEncoding.EncodeToString(b)); err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	return f.Close()
@@ -135,6 +136,7 @@ func runToken(args []string) error {
 		return err
 	}
 	tf := &auth.TokenFile{Version: 1}
+	// #nosec G703 -- the operator names the file on the command line
 	if _, err := os.Stat(*file); err == nil {
 		if tf, err = auth.LoadTokenFile(*file); err != nil {
 			return err

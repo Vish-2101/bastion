@@ -296,6 +296,7 @@ func (w *WAL) recover() (*Recovered, uint64, error) {
 // segment is truncated; any other damage is an error.
 func (w *WAL) replaySegment(seq uint64, last bool, st *replayState) (int64, error) {
 	path := filepath.Join(w.walDir, segmentName(seq))
+	// #nosec G304 -- segment path built from the node's own data directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0, err
@@ -487,6 +488,7 @@ func (s *segment) seal(buf []byte, typ byte, body []byte) []byte {
 		copy(s.prevTag[:], payload[len(payload)-tagSize:])
 	}
 	s.recordNum++
+	// #nosec G115 -- payloads stay far below 4 GiB: entry batches are split at maxEntriesBytes
 	buf = binary.BigEndian.AppendUint32(buf, uint32(len(payload)))
 	buf = binary.BigEndian.AppendUint32(buf, crc32.Checksum(payload, crcTable))
 	return append(buf, payload...)
@@ -494,25 +496,26 @@ func (s *segment) seal(buf []byte, typ byte, body []byte) []byte {
 
 func (w *WAL) openSegment(seq uint64) error {
 	path := filepath.Join(w.walDir, segmentName(seq))
+	// #nosec G304 -- segment path built from the node's own data directory
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
 	h, aead, err := w.newHeader(walMagic)
 	if err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	if _, err := f.Write(h); err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	if err := w.fsync(f); err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	if err := syncDir(w.walDir); err != nil {
-		f.Close()
+		_ = f.Close() // the error being returned matters more
 		return err
 	}
 	w.seg = &segment{f: f, seq: seq, size: headerSize, aead: aead, prevTag: initialTag(h)}
@@ -536,6 +539,7 @@ func encodeEntriesRecords(ents []raft.Entry) [][]byte {
 			return
 		}
 		e.Reset()
+		// #nosec G115 -- end >= start
 		e.Uvarint(uint64(end - start))
 		for i := start; i < end; i++ {
 			raft.EncodeEntry(e, &ents[i])
@@ -751,11 +755,11 @@ func (w *WAL) WriteSnapshotFile(snap raft.Snapshot) error {
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName) // no-op after a successful rename
 	if _, err := tmp.Write(out); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // the error being returned matters more
 		return err
 	}
 	if err := w.fsync(tmp); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // the error being returned matters more
 		return err
 	}
 	if err := tmp.Close(); err != nil {
@@ -854,6 +858,7 @@ func syncDir(dir string) error {
 	if runtime.GOOS == "windows" {
 		return nil
 	}
+	// #nosec G304 -- the node's own data directory
 	d, err := os.Open(dir)
 	if err != nil {
 		return err

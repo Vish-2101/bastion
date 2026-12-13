@@ -380,6 +380,7 @@ func (a *API) problem(w http.ResponseWriter, r *http.Request, status int, slug, 
 	info(r).outcome = slug
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
+	// #nosec G705 -- a JSON problem document served with nosniff and a sandboxing CSP
 	_, _ = w.Write(a.problemBody(r, status, slug, detail))
 }
 

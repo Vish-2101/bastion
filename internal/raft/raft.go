@@ -220,9 +220,10 @@ func New(c Config) (*Raft, error) {
 		maxMsgSize:       c.MaxSizePerMsg,
 		maxInflight:      c.MaxInflightMsgs,
 		maxUncommitted:   c.MaxUncommittedBytes,
-		rand:             rand.New(rand.NewPCG(c.Seed, h.Sum64())),
-		logger:           c.Logger.With("component", "raft"),
-		snapshots:        c.Snapshots,
+		// #nosec G404 -- election timeout jitter needs spread, not unpredictability
+		rand:      rand.New(rand.NewPCG(c.Seed, h.Sum64())),
+		logger:    c.Logger.With("component", "raft"),
+		snapshots: c.Snapshots,
 	}
 	for _, p := range peers {
 		r.peerSet[p] = true

@@ -187,11 +187,11 @@ func (s *Server) startReplica() (*replica, error) {
 	fsm := NewFSM()
 	if !rec.Snapshot.IsEmpty() {
 		if err := fsm.Restore(rec.Snapshot.Data); err != nil {
-			wal.Close()
+			_ = wal.Close() // the error being returned matters more
 			return nil, fmt.Errorf("restoring snapshot: %w", err)
 		}
 		if idx, _ := fsm.Applied(); idx != rec.Snapshot.Meta.Index {
-			wal.Close()
+			_ = wal.Close() // the error being returned matters more
 			return nil, fmt.Errorf("snapshot index %d does not match its metadata %d", idx, rec.Snapshot.Meta.Index)
 		}
 	}
@@ -229,7 +229,7 @@ func (s *Server) startReplica() (*replica, error) {
 		App:          rep,
 	})
 	if err != nil {
-		wal.Close()
+		_ = wal.Close() // the error being returned matters more
 		return nil, err
 	}
 	rep.node = node

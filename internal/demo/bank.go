@@ -46,6 +46,7 @@ func keys() []string {
 func randN(n int) int {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
+	// #nosec G115 -- n > 0, so the result is below n and fits an int
 	return int(binary.LittleEndian.Uint64(b[:]) % uint64(n))
 }
 

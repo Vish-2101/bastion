@@ -656,5 +656,6 @@ func (a *API) static(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Type", asset.ContentType)
 	h.Set("Content-Length", strconv.Itoa(len(asset.Body)))
+	// #nosec G705 -- an embedded static asset, not request data
 	_, _ = w.Write(asset.Body)
 }

@@ -202,6 +202,7 @@ func (r *TokenRecord) Validate() error {
 
 // LoadTokenFile reads and validates a tokens file.
 func LoadTokenFile(path string) (*TokenFile, error) {
+	// #nosec G304 -- the token file path comes from operator configuration
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -435,6 +436,7 @@ func (a *Authenticator) authSession(token string) (*Principal, error) {
 	if !hmac.Equal(b[sessionBodyLen:], a.sessionMAC(b[:sessionBodyLen])) {
 		return nil, ErrInvalid
 	}
+	// #nosec G115 -- MAC-authenticated field written by IssueSession; a wrapped value is in the past and fails the expiry check
 	exp := time.UnixMilli(int64(binary.BigEndian.Uint64(b[1+sessionIDLen:])))
 	if a.cfg.Now().After(exp) {
 		return nil, ErrExpired

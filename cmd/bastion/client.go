@@ -22,6 +22,7 @@ import (
 func httpClient(caFile string, timeout time.Duration) (*http.Client, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
 	if caFile != "" {
+		// #nosec G304 G703 -- the operator names the CA file on the command line
 		pem, err := os.ReadFile(caFile)
 		if err != nil {
 			return nil, err
@@ -97,6 +98,7 @@ func runKV(args []string) error {
 		req, err = http.NewRequest(http.MethodDelete, keyURL(*base, pos[0], pos[1]), nil)
 	case "list":
 		q.Set("prefix", *prefix)
+		// #nosec G704 -- the CLI talks to the URL the operator gave it
 		req, err = http.NewRequest(http.MethodGet, fmt.Sprintf("%s/v1/tenants/%s/keys?%s",
 			strings.TrimRight(*base, "/"), url.PathEscape(pos[0]), q.Encode()), nil)
 	}
@@ -147,7 +149,7 @@ func runHealthcheck(args []string) error {
 	if err != nil {
 		return err
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close() // the error being returned matters more
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("not ready: %s", resp.Status)
 	}
@@ -199,8 +201,8 @@ func runBench(args []string) error {
 			res.errors = map[string]int{}
 			for ctx.Err() == nil {
 				i := seq.Add(1)
-				base := bases[int(i)%len(bases)]
-				key := fmt.Sprintf("bench/k%06d", int(i*2654435761)%*keys)
+				base := bases[i%uint64(len(bases))]
+				key := fmt.Sprintf("bench/k%06d", (i*2654435761)%uint64(*keys))
 				read := float64(i%1000)/1000 < *readRatio
 				var req *http.Request
 				if read {
@@ -223,7 +225,7 @@ func runBench(args []string) error {
 					continue
 				}
 				_, _ = io.Copy(io.Discard, resp.Body)
-				resp.Body.Close()
+				_ = resp.Body.Close() // the error being returned matters more
 				switch {
 				case resp.StatusCode/100 == 2, read && resp.StatusCode == http.StatusNotFound:
 					if read {
