@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bastion · live Raft cluster</title>
+  <meta name="description" content="A fault-tolerant key-value store built on Raft from scratch. Crash or partition the leader and watch the cluster fail over without losing a write.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/static/favicon.svg" alt="" width="28" height="28">
+      <div>
+        <h1>Bastion</h1>
+        <p class="tagline">A replicated key-value store built on Raft from scratch, live.</p>
+      </div>
+    </div>
+    <div id="conn" class="conn conn-wait" role="status" aria-live="polite">connecting…</div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p>
+        Three nodes keep identical copies of the data by agreeing, through the Raft consensus
+        protocol, on one ordered log of writes. A write is acknowledged only once a majority has
+        stored it, so it survives the loss of any single node. <strong>Try to break it:</strong>
+        crash or isolate the leader while a bank workload moves money between accounts, and check
+        that the total never changes and every replica ends up identical.
+      </p>
+    </section>
+
+    <section aria-labelledby="h-cluster">
+      <div class="section-head">
+        <h2 id="h-cluster">Cluster</h2>
+        <span id="term" class="muted"></span>
+      </div>
+      <div id="nodes" class="nodes"></div>
+      <p id="agreement" class="agreement muted" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="h-chaos">
+      <div class="section-head">
+        <h2 id="h-chaos">Inject a fault</h2>
+        <span id="chaos-state" class="muted" aria-live="polite"></span>
+      </div>
+      <div class="chaos">
+        <button type="button" id="crash-leader" class="danger">Crash the leader</button>
+        <button type="button" id="isolate-leader" class="warn">Partition the leader</button>
+        <button type="button" id="crash-follower">Crash a follower</button>
+      </div>
+      <p class="hint">
+        A crash stops the node's Raft instance; it then restarts and recovers from its encrypted
+        write-ahead log. A partition drops all of its Raft traffic. One fault runs at a time and
+        heals on its own. Faults are themselves replicated through the log, so every node agrees on
+        what is broken.
+      </p>
+      <p id="chaos-msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="grid2">
+      <section aria-labelledby="h-bank">
+        <div class="section-head">
+          <h2 id="h-bank">Bank invariant</h2>
+          <span id="bank-rate" class="muted"></span>
+        </div>
+        <div id="bank-total" class="invariant"></div>
+        <ol id="accounts" class="accounts"></ol>
+        <p class="hint">
+          Each transfer is an atomic compare-and-swap transaction on two accounts and a counter. A
+          lost, duplicated or half-applied write would change the total.
+        </p>
+      </section>
+
+      <section aria-labelledby="h-events">
+        <div class="section-head">
+          <h2 id="h-events">Events</h2>
+        </div>
+        <ol id="events" class="events"></ol>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-play">
+      <div class="section-head">
+        <h2 id="h-play">Playground</h2>
+        <span id="playground" class="muted"></span>
+      </div>
+      <form id="play" class="play" autocomplete="off">
+        <label>Key <input id="key" name="key" maxlength="128" value="hello" required spellcheck="false"></label>
+        <label>Value <input id="value" name="value" maxlength="1024" value="world" spellcheck="false"></label>
+        <div class="play-actions">
+          <button type="submit" data-op="put">Put</button>
+          <button type="button" data-op="get">Get</button>
+          <button type="button" data-op="delete">Delete</button>
+          <button type="button" data-op="list">List keys</button>
+          <label class="check"><input type="checkbox" id="stale"> stale read</label>
+        </div>
+      </form>
+      <pre id="play-out" class="out" aria-live="polite"></pre>
+      <p class="hint">
+        Your session has a private tenant with a small quota that expires after inactivity. Reads
+        are linearizable by default: the serving node confirms with a quorum that it has every
+        acknowledged write before answering.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <ul class="sec">
+      <li>TLS 1.3 everywhere; nodes authenticate each other with mutual TLS and SPIFFE-style identities</li>
+      <li>AES-256-GCM encryption at rest with tamper-evident, chained log records</li>
+      <li>Strict Content-Security-Policy with Trusted Types, rate limits, audit logs, least-privilege tokens</li>
+    </ul>
+  </footer>
+</body>
+</html>
