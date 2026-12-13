@@ -1,0 +1,29 @@
+# Build output
+/bastion
+/bastion.exe
+/dist/
+
+# Local dev cluster state created by "bastion dev": certificates, keys, tokens, data
+/.bastion-dev/
+
+# Deployment state created by deploy/setup.sh: secrets and data, never commit
+/deploy/.env
+/deploy/secrets/
+/deploy/data/
+/deploy/caddy/
+
+# Key material, wherever it ends up
+*.key
+*-key.pem
+tokens.json
+admin.token
+
+# Test and profiling output
+*.test
+*.prof
+*.pprof
+/deploy/.renew-*/
+
+# Local editor and assistant settings
+/.claude/
+.claude/
